@@ -1,13 +1,15 @@
 CXX = g++
 CXXFLAGS = -O3 -Wall -Wextra -std=c++17
 
-all: sender receiver
+TARGETS = sender receiver
+
+all: $(TARGETS)
 
 sender: sender.cpp
-	$(CXX) $(CXXFLAGS) -o sender sender.cpp
+	$(CXX) $(CXXFLAGS) sender.cpp -o sender
 
 receiver: receiver.cpp
-	$(CXX) $(CXXFLAGS) -o receiver receiver.cpp
+	$(CXX) $(CXXFLAGS) receiver.cpp -o receiver
 
 clean:
-	rm -f sender receiver
+	rm -f $(TARGETS)
