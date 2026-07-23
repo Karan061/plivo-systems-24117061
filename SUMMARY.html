@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Architecture & Design Summary</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --border: #334155;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #38bdf8;
+            --accent: #818cf8;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --code-bg: #090d16;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            margin: 0;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 2.2rem;
+            margin: 0 0 0.5rem 0;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        h2 {
+            color: var(--accent);
+            font-size: 1.4rem;
+            margin-top: 0;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+
+        h3 {
+            color: var(--primary);
+            font-size: 1.1rem;
+        }
+
+        ul {
+            padding-left: 1.2rem;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        code {
+            font-family: "Fira Code", Consolas, Monaco, monospace;
+            background: var(--code-bg);
+            color: var(--primary);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+
+        .stat-box {
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--success);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: var(--code-bg);
+            color: var(--primary);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25em 0.6em;
+            font-size: 75%;
+            font-weight: 700;
+            border-radius: 4px;
+            background-color: var(--accent);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Real-Time Media Transport Protocol</h1>
+            <div class="subtitle">System Design, Low-Latency FEC Architecture, and Hybrid ARQ Optimization</div>
+        </header>
+
+        <div class="grid">
+            <div class="stat-box">
+                <div class="stat-value">20 ms</div>
+                <div class="stat-label">Frame Cadence (50 FPS)</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">50%</div>
+                <div class="stat-label">FEC Overhead (K=2)</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">120 ms</div>
+                <div class="stat-label">Target Delay Budget</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">&lt; 0.1%</div>
+                <div class="stat-label">Target Miss Rate</div>
+            </div>
+        </div>
+
+        <br>
+
+        <div class="card">
+            <h2>1. System Architecture Overview</h2>
+            <p>
+                The streaming pipeline is structured as an end-to-end user-space transport architecture designed for tight delay constraints. It bridges raw video frame ingest with immediate playback using UDP over loopback relay paths:
+            </p>
+            <ul>
+                <li><strong>Harness Source (Port 47010) &rarr; Sender:</strong> Receives raw frame sequences with 4-byte header headers at 20ms intervals.</li>
+                <li><strong>Sender (Port 47001) &rarr; Relay (Port 47002) &rarr; Receiver:</strong> Transmits structured <code>TYPE_DATA</code> and <code>TYPE_FEC</code> packets across simulated lossy networks.</li>
+                <li><strong>Receiver (Port 47020) &rarr; Player:</strong> Delivers reconstructed in-order/out-of-order frames to the downstream player.</li>
+                <li><strong>Receiver (Port 47003) &rarr; Relay &rarr; Sender (Port 47011):</strong> Reverse ARQ control channel carrying <code>TYPE_NACK</code> requests.</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h2>2. Packet Specifications & Layout</h2>
+            <p>Every wire packet contains an 8-byte standard header followed by a fixed 160-byte payload:</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Offset (Bytes)</th>
+                        <th>Field Name</th>
+                        <th>Type</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>0x00</code></td>
+                        <td><code>type</code></td>
+                        <td><code>uint8_t</code></td>
+                        <td><code>0x01</code> = DATA, <code>0x02</code> = FEC Parity, <code>0x03</code> = NACK</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x01 - 0x04</code></td>
+                        <td><code>seq</code></td>
+                        <td><code>uint32_t</code></td>
+                        <td>Big-endian (network byte order) frame/group sequence index</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x05</code></td>
+                        <td><code>group_offset</code></td>
+                        <td><code>uint8_t</code></td>
+                        <td>Offset inside FEC group (<code>seq - group_base</code>)</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x06</code></td>
+                        <td><code>group_size</code></td>
+                        <td><code>uint8_t</code></td>
+                        <td>Total elements in group (Default = 2)</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x07</code></td>
+                        <td><code>reserved</code></td>
+                        <td><code>uint8_t</code></td>
+                        <td>Alignment byte (set to 0)</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x08 - 0xA7</code></td>
+                        <td><code>payload</code></td>
+                        <td><code>uint8_t[160]</code></td>
+                        <td>Raw media payload or XOR parity vector</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>3. Low-Level Mechanics & Optimization</h2>
+            
+            <h3>Proactive FEC Fast-Path</h3>
+            <p>
+                The sender groups consecutive frames into blocks of size <code>FEC_GROUP = 2</code>. As frames arrive, they are immediately dispatched to reduce latency. When the group fills, an XOR parity payload is computed across all payload bytes and sent as a <code>TYPE_FEC</code> packet. The receiver uses this parity frame to immediately recover single-packet losses without waiting for a retransmission RTT.
+            </p>
+
+            <h3>Deadline-Aware Smart NACK (ARQ)</h3>
+            <p>
+                To handle burst drops exceeding FEC capacity, the receiver runs a 1ms polling sweep across missing frame slots:
+            </p>
+            <ul>
+                <li><strong>Missing Threshold Check:</strong> Waits <code>0.040s</code> (40ms) after expected frame emission before declaring a packet missing (prevents premature NACKing due to network jitter).</li>
+                <li><strong>Deadline Budget Check:</strong> Calculates <code>time_to_deadline = (T0 + seq * 20ms + DELAY_MS) - now</code>. A NACK is issued only if <code>time_to_deadline &gt; 0.080s</code> (80ms). If insufficient time remains for a round-trip, NACKing is suppressed to avoid network congestion.</li>
+            </ul>
+
+            <h3>Zero-Allocation Memory Architecture</h3>
+            <p>
+                Both sender and receiver pre-allocate flat arrays for state management (<code>MAX_FRAMES = 16384</code>). Sliding window pointers (<code>sweep_from</code>) ensure that time-triggered loops evaluate only active, unresolved frames ($O(1)$ amortized cost per tick), avoiding dynamic heap allocations in the critical path.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>4. System Edge Cases & Failure Modes</h2>
+            <ul>
+                <li><strong>Latency Floor Underflow (<code>delay_ms &lt; 50ms</code>):</strong> The total window is shorter than the combined delay of gap detection and reverse/forward relay transit. Retransmitted frames arrive after player deadline expiration.</li>
+                <li><strong>Corrupted Multi-Loss Burst:</strong> Dropping both data packets and the corresponding FEC parity packet in a group forces total reliance on NACKs. If network RTT fluctuates, playback deadline misses occur.</li>
+                <li><strong>Asymmetric Reverse Path Loss:</strong> Loss of <code>TYPE_NACK</code> control packets on port 47003 prevents retransmision triggering; protected purely by the 50% single-drop FEC fallback.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
